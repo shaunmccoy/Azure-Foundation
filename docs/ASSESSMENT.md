@@ -70,6 +70,13 @@ Decisions worth knowing before use:
 * Function Apps use identity-based storage, which rules out the Consumption (Y1) plan.
 * Generated passwords and client secrets are kept out of outputs but are still in Terraform state. Protect the state storage accordingly; `modules/terraform_state` does.
 
+Known rough edges, found while writing the examples:
+
+* `synapse_workspace` creates its file system and role assignments through data-plane endpoints, so the machine running Terraform needs a network path to a private storage account and workspace.
+* `vnet` does not attach NSGs, route tables or NAT gateways to subnets; callers do that, and there is no NAT gateway module yet.
+* `machine_learning_workspace` expects the caller to build its storage account, Key Vault, DNS zones and endpoints first.
+* `load_balancer` leaves backend pool and NAT rule membership to the caller.
+
 ## Not verified
 
 * Nothing here has been planned or applied against a real subscription. Checks were `terraform validate` plus plans against a mocked provider for every variable file.

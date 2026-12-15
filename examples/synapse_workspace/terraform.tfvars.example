@@ -1,0 +1,13 @@
+subscription_id        = "00000000-0000-0000-0000-000000000000"
+location               = "centralus"
+name_prefix            = "EXAMPLE-LAB"
+synapse_workspace_name = "example-lab-synapse-01"
+storage_account_name   = "examplelabsynapse01"
+
+entra_administrator = {
+  login     = "example-synapse-admins"
+  object_id = "00000000-0000-0000-0000-000000000002"
+  tenant_id = "00000000-0000-0000-0000-000000000001"
+}
+
+terraform_runner_subnet_id = "/subscriptions/00000000-0000-0000-0000-000000000000/resourceGroups/example-agents-rg/providers/Microsoft.Network/virtualNetworks/example-agents-vnet/subnets/Agents"

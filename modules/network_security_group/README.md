@@ -1,7 +1,7 @@
 # Network security group
 
 Creates a network security group with an optional baseline (SSH, RDP and ICMP from the virtual
-network, then deny all other inbound), any custom rules, and diagnostics to Log Analytics.
+network, Azure load balancer probes, then deny all other inbound), any custom rules, and diagnostics to Log Analytics.
 
 ## Example
 

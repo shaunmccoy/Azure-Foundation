@@ -1,0 +1,6 @@
+subscription_id = "00000000-0000-0000-0000-000000000000"
+location        = "centralus"
+name_prefix     = "EXAMPLE-LAB"
+tenant_id       = "00000000-0000-0000-0000-000000000001"
+bot_name        = "example-lab-bot-01"
+bot_endpoint    = "https://example-bot.example.com/api/messages"
