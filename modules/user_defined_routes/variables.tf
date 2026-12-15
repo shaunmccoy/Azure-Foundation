@@ -31,6 +31,41 @@ variable "black_hole_route_cidrs" {
   default     = []
 }
 
+variable "routes" {
+  description = <<-EOT
+    Additional routes keyed by route name: { address_prefix, next_hop_type, next_hop_in_ip_address }.
+    `address_prefix` is a CIDR or a service tag. `next_hop_in_ip_address` is the firewall or
+    appliance IP, set only when next_hop_type is VirtualAppliance; it may come from another resource.
+  EOT
+  type = map(object({
+    address_prefix         = string
+    next_hop_type          = string
+    next_hop_in_ip_address = optional(string)
+  }))
+  default = {}
+
+  validation {
+    condition     = alltrue([for r in values(var.routes) : contains(["VirtualNetworkGateway", "VnetLocal", "Internet", "VirtualAppliance", "None"], r.next_hop_type)])
+    error_message = "Each route's next_hop_type must be VirtualNetworkGateway, VnetLocal, Internet, VirtualAppliance or None."
+  }
+
+  validation {
+    condition     = alltrue([for r in values(var.routes) : (r.next_hop_type == "VirtualAppliance") == (r.next_hop_in_ip_address != null)])
+    error_message = "Set a route's next_hop_in_ip_address only (and always) when its next_hop_type is VirtualAppliance."
+  }
+
+  validation {
+    condition     = alltrue([for name in keys(var.routes) : can(regex("^[A-Za-z0-9][A-Za-z0-9._-]{0,79}$", name)) && name != "DefaultRoute" && !startswith(name, "INTERNET-") && !startswith(name, "BLACK-HOLE-")])
+    error_message = "Route names must be 1-80 letters, digits, periods, underscores or hyphens, and must not be DefaultRoute or start with INTERNET- or BLACK-HOLE-, which this module generates."
+  }
+}
+
+variable "default_route_enabled" {
+  description = "Create the 0.0.0.0/0 route. Set false for a table that only overrides specific prefixes and leaves the default to Azure or BGP."
+  type        = bool
+  default     = true
+}
+
 variable "default_next_hop_type" {
   description = "Next hop for 0.0.0.0/0."
   type        = string
