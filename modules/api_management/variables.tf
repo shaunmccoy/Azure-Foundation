@@ -183,6 +183,12 @@ variable "management_custom_domain" {
   default = null
 }
 
+variable "global_policy_xml" {
+  description = "Service-wide (all APIs) policy document. Null leaves the default policy in place."
+  type        = string
+  default     = null
+}
+
 variable "named_values" {
   description = "Secret named values resolved from Key Vault: named value name => versionless secret ID."
   type        = map(string)

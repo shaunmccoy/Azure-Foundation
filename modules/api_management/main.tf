@@ -194,6 +194,16 @@ resource "azurerm_api_management_named_value" "this" {
   depends_on = [azurerm_role_assignment.key_vault]
 }
 
+# Applies to every API: the place for cross-cutting rules such as CORS, rate limits and headers.
+resource "azurerm_api_management_policy" "global" {
+  count = var.global_policy_xml == null ? 0 : 1
+
+  api_management_id = azurerm_api_management.this.id
+  xml_content       = var.global_policy_xml
+
+  depends_on = [azurerm_api_management_named_value.this]
+}
+
 resource "azurerm_management_lock" "this" {
   count = var.delete_lock_enabled ? 1 : 0
 

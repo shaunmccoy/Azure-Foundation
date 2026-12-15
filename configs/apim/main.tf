@@ -37,6 +37,7 @@ module "api_management" {
   developer_portal_custom_domain = var.developer_portal_custom_domain
   management_custom_domain       = var.management_custom_domain
   named_values                   = var.named_values
+  global_policy_xml              = var.global_policy_file == null ? null : file("${path.module}/${var.global_policy_file}")
 
   log_analytics_workspace_id               = local.log_analytics_workspace_id
   application_insights_sampling_percentage = var.application_insights_sampling_percentage

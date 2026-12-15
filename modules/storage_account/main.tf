@@ -5,6 +5,8 @@ resource "azurerm_storage_account" "this" {
   account_kind             = "StorageV2"
   account_tier             = var.account_tier
   account_replication_type = var.account_replication_type
+  access_tier              = var.access_tier
+  is_hns_enabled           = var.hierarchical_namespace_enabled
   tags                     = var.tags
 
   https_traffic_only_enabled       = true
@@ -16,7 +18,20 @@ resource "azurerm_storage_account" "this" {
   public_network_access            = length(var.virtual_network_subnet_ids) > 0 || var.allow_azure_services ? "Enabled" : "Disabled"
 
   blob_properties {
-    versioning_enabled = var.blob_versioning_enabled
+    # Blob versioning is not available on Data Lake (hierarchical namespace) accounts.
+    versioning_enabled = var.blob_versioning_enabled && !var.hierarchical_namespace_enabled
+
+    dynamic "cors_rule" {
+      for_each = var.cors_rules
+
+      content {
+        allowed_origins    = cors_rule.value.allowed_origins
+        allowed_methods    = cors_rule.value.allowed_methods
+        allowed_headers    = cors_rule.value.allowed_headers
+        exposed_headers    = cors_rule.value.exposed_headers
+        max_age_in_seconds = cors_rule.value.max_age_in_seconds
+      }
+    }
 
     delete_retention_policy {
       days = var.blob_delete_retention_days
@@ -32,6 +47,16 @@ resource "azurerm_storage_account" "this" {
     bypass                     = var.allow_azure_services ? ["Logging", "Metrics", "AzureServices"] : ["Logging", "Metrics"]
     virtual_network_subnet_ids = var.virtual_network_subnet_ids
   }
+}
+
+# Created through Azure Resource Manager, so it works without data-plane network access
+# to a private account.
+resource "azurerm_storage_container" "this" {
+  for_each = var.containers
+
+  name                  = each.value
+  storage_account_id    = azurerm_storage_account.this.id
+  container_access_type = "private"
 }
 
 # The static_website block left the storage account resource in azurerm 5.0.

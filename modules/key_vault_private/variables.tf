@@ -41,6 +41,12 @@ variable "enabled_for_deployment" {
   default     = false
 }
 
+variable "enabled_for_template_deployment" {
+  description = "Allow Azure Resource Manager to retrieve secrets during template deployments."
+  type        = bool
+  default     = false
+}
+
 variable "soft_delete_retention_days" {
   description = "Days a deleted vault or object stays recoverable (7-90)."
   type        = number
