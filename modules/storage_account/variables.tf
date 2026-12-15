@@ -30,6 +30,36 @@ variable "account_replication_type" {
   default     = "ZRS"
 }
 
+variable "access_tier" {
+  description = "Default blob access tier: Hot or Cool."
+  type        = string
+  default     = "Hot"
+}
+
+variable "hierarchical_namespace_enabled" {
+  description = "Make this a Data Lake Storage Gen2 account. Containers then act as file systems. Cannot be changed after creation."
+  type        = bool
+  default     = false
+}
+
+variable "containers" {
+  description = "Private blob containers (file systems on a Data Lake account) to create."
+  type        = set(string)
+  default     = []
+}
+
+variable "cors_rules" {
+  description = "CORS rules for the blob service."
+  type = list(object({
+    allowed_origins    = list(string)
+    allowed_methods    = list(string)
+    allowed_headers    = optional(list(string), ["*"])
+    exposed_headers    = optional(list(string), [])
+    max_age_in_seconds = optional(number, 3600)
+  }))
+  default = []
+}
+
 variable "shared_access_key_enabled" {
   description = "Allow account-key and SAS authentication. Leave false; use Entra ID roles."
   type        = bool
