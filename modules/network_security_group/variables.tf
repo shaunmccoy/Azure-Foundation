@@ -14,7 +14,7 @@ variable "location" {
 }
 
 variable "default_rules_enabled" {
-  description = "Create the baseline rules: SSH, RDP and ICMP from the virtual network, then deny all other inbound."
+  description = "Create the baseline rules: SSH, RDP and ICMP from the virtual network and Azure load balancer probes, then deny all other inbound."
   type        = bool
   default     = true
 }
@@ -30,7 +30,7 @@ variable "rules" {
     Custom rules keyed by rule name. Ports and addresses are lists: one entry or many, "*" for any;
     addresses may be CIDRs or service tags. Give application security group IDs instead of
     addresses to match by ASG. Priorities are 100-4096 and unique per direction; with
-    default_rules_enabled, inbound 1001-1003 and 4096 are taken by the baseline rules.
+    default_rules_enabled, inbound 1001-1003, 4095 and 4096 are taken by the baseline rules.
   EOT
   type = map(object({
     priority                                   = number
@@ -66,9 +66,9 @@ variable "rules" {
 
   validation {
     condition = !var.default_rules_enabled || alltrue([for r in values(var.rules) :
-      r.direction != "Inbound" || !contains([1001, 1002, 1003, 4096], r.priority)
+      r.direction != "Inbound" || !contains([1001, 1002, 1003, 4095, 4096], r.priority)
     ])
-    error_message = "Inbound priorities 1001, 1002, 1003 and 4096 belong to the baseline rules. Pick others, or set default_rules_enabled = false."
+    error_message = "Inbound priorities 1001, 1002, 1003, 4095 and 4096 belong to the baseline rules. Pick others, or set default_rules_enabled = false."
   }
 
   validation {

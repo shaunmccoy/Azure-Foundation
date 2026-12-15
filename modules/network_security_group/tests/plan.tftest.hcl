@@ -18,7 +18,7 @@ run "baseline_rules_by_default" {
   command = plan
 
   assert {
-    condition     = length(azurerm_network_security_rule.default) == 4 && length(azurerm_network_security_rule.custom) == 0
+    condition     = length(azurerm_network_security_rule.default) == 5 && length(azurerm_network_security_rule.custom) == 0
     error_message = "The four baseline rules, and no custom rules, should exist by default."
   }
 
@@ -28,7 +28,7 @@ run "baseline_rules_by_default" {
   }
 
   assert {
-    condition     = alltrue([for r in azurerm_network_security_rule.default : r.source_address_prefix == "VirtualNetwork" if r.access == "Allow"])
+    condition     = alltrue([for r in azurerm_network_security_rule.default : contains(["VirtualNetwork", "AzureLoadBalancer"], r.source_address_prefix) if r.access == "Allow"])
     error_message = "Baseline allow rules should only admit traffic from the virtual network."
   }
 
@@ -73,7 +73,7 @@ run "custom_rules" {
   }
 
   assert {
-    condition     = length(azurerm_network_security_rule.custom) == 3 && length(azurerm_network_security_rule.default) == 4
+    condition     = length(azurerm_network_security_rule.custom) == 3 && length(azurerm_network_security_rule.default) == 5
     error_message = "Custom rules are added next to the baseline rules."
   }
 

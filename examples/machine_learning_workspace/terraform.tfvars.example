@@ -1,0 +1,6 @@
+subscription_id      = "00000000-0000-0000-0000-000000000000"
+location             = "centralus"
+name_prefix          = "EXAMPLE-LAB"
+tenant_id            = "00000000-0000-0000-0000-000000000001"
+storage_account_name = "examplelabml01"
+key_vault_name       = "example-lab-ml-kv-01"

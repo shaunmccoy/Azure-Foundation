@@ -12,6 +12,11 @@ locals {
       priority    = 1003, access = "Allow", protocol = "Icmp", port = "*", source = "VirtualNetwork", destination = "VirtualNetwork"
       description = "Allow ICMP from the virtual network"
     }
+    # Without this the catch-all below would also drop Azure load balancer health probes.
+    "${var.rule_name_prefix}-Incoming-Allow-AzureLoadBalancer" = {
+      priority    = 4095, access = "Allow", protocol = "*", port = "*", source = "AzureLoadBalancer", destination = "*"
+      description = "Allow Azure load balancer health probes"
+    }
     "${var.rule_name_prefix}-Deny-Incoming-CatchAll" = {
       priority    = 4096, access = "Deny", protocol = "*", port = "*", source = "*", destination = "*"
       description = "Deny all other inbound traffic"
