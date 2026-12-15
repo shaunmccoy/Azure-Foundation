@@ -21,7 +21,7 @@ variable "location" {
 }
 
 variable "windows_custom_image_name" {
-  default="NothernTrust-MasterImage-Windows2019"
+  default="GoldenImage-Windows2019"
 }
 
 variable "windows_custom_image_gallery_name" {

@@ -28,7 +28,7 @@ variable "vm_name" {
 }
 
 variable "linux_custom_image_name" {
-  default="NothernTrust-MasterImage-Ubuntu"
+  default="GoldenImage-Ubuntu"
 }
 
 variable "linux_custom_image_gallery_name" {

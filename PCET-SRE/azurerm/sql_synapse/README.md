@@ -18,7 +18,7 @@ module "sql_synapse" {
     storage_account_name                    = var.storage_account_name
     synapse_workspace_name                  = var.synapse_workspace_name
     synapse_sql_pool_name                   = "examplepool"
-    sql_administrator_login_password        = "SuperSecret!"
+    sql_administrator_login_password        = "REPLACE_ME"
 
     log_analytics_workspace_id              = var.log_analytics_workspace_id
 
