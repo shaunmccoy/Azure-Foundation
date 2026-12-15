@@ -9,6 +9,18 @@ locals {
 
   no_proxy = join(",", compact([var.no_proxy, "169.254.169.254", "168.63.129.16"]))
 
+  # Build agents join a pool; deployment agents join a deployment group of the project.
+  # Both branches are evaluated, hence the coalesce; validation rules out the fallbacks.
+  registration_args = var.agent_role == "build" ? "--pool '${coalesce(var.agent_pool_name, "Default")}'" : join(" ", compact([
+    "--deploymentGroup --deploymentGroupName '${coalesce(var.deployment_group_name, "Default")}'",
+    length(var.deployment_group_tags) == 0 ? "" : "--addDeploymentGroupTags --deploymentGroupTags '${join(",", var.deployment_group_tags)}'",
+  ]))
+
+  identity_type = join(", ", compact([
+    var.system_assigned_identity_enabled ? "SystemAssigned" : "",
+    length(var.managed_identity_ids) > 0 ? "UserAssigned" : "",
+  ]))
+
   # A changed PAT or script must not rebuild running agents; see lifecycle below.
   custom_data = {
     for key, i in local.agents : key => base64encode(templatefile("${path.module}/${var.linux_dialect}_init.sh.tftpl", {
@@ -17,7 +29,7 @@ locals {
       agent_version       = var.agent_version
       devops_url          = var.devops_url
       agent_pat           = var.agent_pat_token
-      agent_pool_name     = var.agent_pool_name
+      registration_args   = local.registration_args
       devops_project_name = var.devops_project_name
       http_proxy          = var.http_proxy == null ? "" : var.http_proxy
       https_proxy         = var.https_proxy == null ? "" : var.https_proxy
@@ -110,11 +122,11 @@ resource "azurerm_linux_virtual_machine" "agents" {
   boot_diagnostics {}
 
   dynamic "identity" {
-    for_each = length(var.managed_identity_ids) == 0 ? [] : [1]
+    for_each = local.identity_type == "" ? [] : [1]
 
     content {
-      type         = "UserAssigned"
-      identity_ids = var.managed_identity_ids
+      type         = local.identity_type
+      identity_ids = length(var.managed_identity_ids) > 0 ? var.managed_identity_ids : null
     }
   }
 

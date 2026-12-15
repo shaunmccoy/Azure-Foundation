@@ -84,6 +84,12 @@ variable "managed_identity_ids" {
   default     = []
 }
 
+variable "system_assigned_identity_enabled" {
+  description = "Give each VM a system-assigned managed identity (see the principal_ids output)."
+  type        = bool
+  default     = false
+}
+
 variable "devops_url" {
   description = "Azure DevOps organisation URL, e.g. https://dev.azure.com/example-org."
   type        = string
@@ -94,9 +100,53 @@ variable "devops_project_name" {
   type        = string
 }
 
-variable "agent_pool_name" {
-  description = "Azure DevOps agent pool the agents join."
+variable "agent_role" {
+  description = "build registers the agents in agent_pool_name; deployment registers them in deployment_group_name of the project."
   type        = string
+  default     = "build"
+
+  validation {
+    condition     = contains(["build", "deployment"], var.agent_role)
+    error_message = "agent_role must be build or deployment."
+  }
+}
+
+variable "agent_pool_name" {
+  description = "Azure DevOps agent pool the agents join. Required when agent_role is build."
+  type        = string
+  default     = null
+
+  validation {
+    condition     = var.agent_role != "build" || var.agent_pool_name != null
+    error_message = "agent_pool_name is required when agent_role is build."
+  }
+}
+
+variable "deployment_group_name" {
+  description = "Deployment group the agents join. Required when agent_role is deployment."
+  type        = string
+  default     = null
+
+  validation {
+    condition     = var.agent_role != "deployment" || var.deployment_group_name != null
+    error_message = "deployment_group_name is required when agent_role is deployment."
+  }
+
+  validation {
+    condition     = !strcontains(coalesce(var.deployment_group_name, "none"), "'")
+    error_message = "deployment_group_name must not contain a single quote."
+  }
+}
+
+variable "deployment_group_tags" {
+  description = "Tags set on the agents in the deployment group."
+  type        = list(string)
+  default     = []
+
+  validation {
+    condition     = alltrue([for tag in var.deployment_group_tags : can(regex("^[^',]+$", tag))])
+    error_message = "Deployment group tags must not be empty or contain a comma or a single quote."
+  }
 }
 
 variable "agent_pat_token" {

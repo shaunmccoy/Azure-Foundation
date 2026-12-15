@@ -1,0 +1,75 @@
+# First-boot setup for Windows Azure Pipelines agents.
+# Delivered as VM custom data (no secrets in it) and run as SYSTEM by the Custom Script
+# Extension, which passes the registration token from its encrypted protected settings.
+# Output: C:\WindowsAzure\Logs\Plugins\Microsoft.Compute.CustomScriptExtension\
+param(
+  [Parameter(Mandatory = $true)]
+  [string]$TokenBase64
+)
+
+$ErrorActionPreference = 'Stop'
+$ProgressPreference = 'SilentlyContinue'
+[Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
+
+$AgentVersion = '${agent_version}'
+$AgentCount = ${nbr_agents}
+$AgentRoot = 'C:\agents'
+$DevOpsUrl = '${devops_url}'
+$PoolName = '${agent_pool_name}'
+$ServiceAccount = '${service_account}'
+$ProxyUrl = '${proxy_url}'
+
+$Package = "vsts-agent-win-x64-$AgentVersion.zip"
+$PackagePath = Join-Path $env:TEMP $Package
+
+try {
+  $Token = [Text.Encoding]::UTF8.GetString([Convert]::FromBase64String($TokenBase64))
+
+  $Download = @{
+    Uri             = "https://download.agent.dev.azure.com/agent/$AgentVersion/$Package"
+    OutFile         = $PackagePath
+    UseBasicParsing = $true
+  }
+  if ($ProxyUrl) { $Download.Proxy = $ProxyUrl }
+  Invoke-WebRequest @Download
+
+  Add-Type -AssemblyName System.IO.Compression.FileSystem
+
+  for ($i = 1; $i -le $AgentCount; $i++) {
+    $AgentDir = Join-Path $AgentRoot "agent$i"
+
+    # Safe to run again: configured agents are left alone, half-installed ones are redone.
+    if (Test-Path (Join-Path $AgentDir '.agent')) {
+      Write-Output "Agent $i is already configured."
+      continue
+    }
+    if (Test-Path $AgentDir) { Remove-Item $AgentDir -Recurse -Force }
+    New-Item -ItemType Directory -Path $AgentDir -Force | Out-Null
+    [IO.Compression.ZipFile]::ExtractToDirectory($PackagePath, $AgentDir)
+
+    $AgentName = '{0}-{1}' -f $env:COMPUTERNAME, $i
+    $Arguments = @(
+      '--unattended',
+      '--agent', $AgentName,
+      '--url', $DevOpsUrl,
+      '--pool', $PoolName,
+      '--work', '_work',
+      '--replace',
+      '--runAsService',
+      '--windowsLogonAccount', $ServiceAccount,
+      '--auth', 'pat',
+      '--token', $Token
+    )
+    if ($ProxyUrl) { $Arguments += @('--proxyurl', $ProxyUrl) }
+
+    & (Join-Path $AgentDir 'config.cmd') @Arguments
+    if ($LASTEXITCODE -ne 0) { throw "config.cmd failed for agent $i with exit code $LASTEXITCODE." }
+  }
+
+  Remove-Item $PackagePath -Force
+  exit 0
+}
+catch {
+  Write-Output "Agent setup failed: $_"
+  exit 1
+}
