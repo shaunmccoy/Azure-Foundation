@@ -33,16 +33,11 @@ Targets Terraform 1.14+ (tested with 1.17.2) and the AzureRM provider 5.x (teste
 | `configs/global-ingress` | Traffic Manager across the regional Application Gateways |
 | `configs/spoke` | Business-unit spoke: virtual network peered to the hub, route tables, Key Vaults, storage, optional Redis NSG and scale-set build agents |
 | `configs/hub-adds`, `hub-infoblox`, `hub-checkpoint`, `hub-devopsagent`, `test-vm` | Domain controllers, DNS appliances, firewall resource group, build agents, connectivity test VMs |
-| `modules/` | Reusable modules used by the configs |
+| `modules/` | 45 reusable modules: the ones the configs use, plus a library of application building blocks (web apps, functions, AKS, SQL, Cosmos DB, Synapse, Databricks, virtual machines, build agents and more). Each has a README and offline tests |
+| `examples/` | Small self-contained deployments, one per library module family, to copy from or to try a module in a lab |
 | `pipelines/` | Azure DevOps plan / approve / apply pipelines |
-| `scripts/validate.sh` | Format check, `terraform validate` and offline tests for `modules/` and `configs/` |
-| `docs/` | [Assessment and changes](docs/ASSESSMENT.md), [scrub report](docs/SCRUB-REPORT.md) |
-| `PCET-SRE/` | Imported snapshot: an older, standalone library of Terraform modules (`azurerm/<module>`) and Ansible provisioners. Not used by `configs/` |
-| `PCET-SRE-Tests/` | Imported snapshot: test configurations for the `PCET-SRE` modules, referenced as `../../../PCET-SRE/azurerm/<module>` |
-| `AppGateway/` | Imported snapshot: standalone application gateway, public IP and private-link storage modules with their own test configs |
-
-The three imported folders are kept as they were written (2021-era Terraform and AzureRM). They are
-independent of the landing zone above, are not modernised, and are skipped by `scripts/validate.sh`.
+| `scripts/validate.sh` | Format check, `terraform validate` and offline tests for everything |
+| `docs/` | [Assessment and changes](docs/ASSESSMENT.md), [module map](docs/MODULE-MAP.md), [scrub report](docs/SCRUB-REPORT.md) |
 
 Each config has `environments/*.tfvars`, one file per region and environment (`CUS-PROD`,
 `EU2-PROD`, `CUS-UAT`, ...). All IDs, addresses and names in them are placeholders.
