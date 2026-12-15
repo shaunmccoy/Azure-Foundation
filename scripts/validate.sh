@@ -1,19 +1,17 @@
 #!/usr/bin/env bash
-# Format-check the repo, then validate every module and config and run offline tests.
+# Format-check the repo, then validate every module, config and example and run offline tests.
 # No Azure credentials are needed. Usage: scripts/validate.sh [dir ...]
 set -euo pipefail
 
 root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$root"
 
-# Only the landing zone is format-checked. legacy-modules, legacy-module-tests and AppGateway are imported
-# snapshots kept as they were written (older Terraform, not fmt-clean) and are not validated here.
-terraform fmt -check -recursive -diff modules configs
+terraform fmt -check -recursive -diff
 
 if [ "$#" -gt 0 ]; then
   dirs=("$@")
 else
-  dirs=(modules/*/ configs/*/)
+  dirs=(modules/*/ configs/*/ examples/*/)
 fi
 
 # Offline tests (mocked provider). A test file with its own top-level `variables {}` block is
