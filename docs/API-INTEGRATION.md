@@ -47,6 +47,26 @@ Function App or if a gateway region has no Function App of its own.
 4. A circuit breaker stops calls to a Function App that keeps returning server errors, for one minute.
 5. The request is traced end to end in Application Insights with a correlation ID.
 
+## Private connectivity
+
+Nothing on this path is reachable from the public Internet except the Application Gateway.
+
+| Hop | How it is private | Where it is defined |
+| --- | --- | --- |
+| Consumer to gateway | The gateway runs in internal virtual network mode: it has only private IPs. External callers come through the Application Gateway; callers on the corporate network (ExpressRoute) can use the regional private names, e.g. `api-cus.internal.example.com` | `configs/apim` (`virtual_network_type`, `private_dns_records`) |
+| Gateway to Function App | The Function App has public network access off and one private endpoint (PEP) in the API spoke's `PrivateLink` subnet | `configs/spoke/private_endpoints.tf`, `private_endpoints` in `configs/spoke/environments/API/*.tfvars` |
+| Name resolution | The endpoint registers `<app>.privatelink.azurewebsites.net` in the central private DNS zone; the hub DNS servers forward privatelink zones to Azure DNS | `configs/hub-base` (`private_dns_zones`) |
+| Subnet rules | The API Management subnet's NSG allows only what the service needs inbound; its route table sends the default route to the Internet for the Azure control plane, while traffic to the endpoint stays inside the virtual network | `modules/api_management/network.tf`, `additional_route_tables` in the spoke |
+
+The private endpoint for a Function App is declared next to the spoke's own Key Vault and
+storage endpoints, in the same subnet and resource group, so there is one place to see every
+private entry point of a spoke. `scripts/check-private-backends.sh` (run by
+`scripts/validate.sh`) fails if a gateway route points at a Function App that has no private
+endpoint declared.
+
+In production each region has its own endpoint: the Central US gateway reaches the Central US
+Function App through the Central US spoke, and the East US 2 gateway does the same in East US 2.
+
 ## Who does what
 
 | Team | Provides |
@@ -80,7 +100,8 @@ curl -i -H "Ocp-Apim-Subscription-Key: $APIM_KEY" https://api.dev.example.com/do
 
 Then check that:
 
-* the Function App refuses a direct call that does not come through the gateway
+* the Function App's host name resolves to a private address from inside the network (`nslookup org-cus-api-d-docindex-func.azurewebsites.net` returns an address in the `PrivateLink` subnet)
+* the Function App refuses a direct call from the Internet and a call that does not come from the gateway identity
 * the call appears in Application Insights with the same correlation ID at the gateway and the function
 * in production, the East US 2 gateway reaches the East US 2 Function App (call the regional gateway directly)
 

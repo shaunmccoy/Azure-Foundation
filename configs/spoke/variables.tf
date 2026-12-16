@@ -122,6 +122,29 @@ variable "private_dns_resource_group_name" {
   type        = string
 }
 
+# --- Private endpoints ---------------------------------------------------------------------
+
+variable "private_endpoints" {
+  description = <<-EOT
+    Private endpoints (PEPs) for workload resources that application teams deploy into this
+    spoke, keyed by a short name. Each is created in the PrivateLink subnet and resource group,
+    next to the spoke's own Key Vault and storage endpoints, and registers in the named central
+    private DNS zone. Example: a Function App behind API Management uses subresource "sites"
+    and zone "privatelink.azurewebsites.net".
+  EOT
+  type = map(object({
+    resource_id      = string
+    subresource      = string
+    private_dns_zone = optional(string)
+  }))
+  default = {}
+
+  validation {
+    condition     = alltrue([for pe in values(var.private_endpoints) : pe.private_dns_zone == null || startswith(coalesce(pe.private_dns_zone, "privatelink."), "privatelink.")])
+    error_message = "private_dns_zone must be a privatelink.* zone hosted centrally."
+  }
+}
+
 # --- Build agents --------------------------------------------------------------------------
 
 variable "agent_scaleset" {

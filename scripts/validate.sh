@@ -8,6 +8,11 @@ cd "$root"
 
 terraform fmt -check -recursive -diff
 
+# Cross-config check: every API backend has a private network path.
+if [ "$#" -eq 0 ]; then
+  scripts/check-private-backends.sh
+fi
+
 if [ "$#" -gt 0 ]; then
   dirs=("$@")
 else

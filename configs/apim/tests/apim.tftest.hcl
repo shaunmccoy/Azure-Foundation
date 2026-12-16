@@ -86,6 +86,16 @@ run "document_index_api_is_routed_to_the_function_app" {
   }
 
   assert {
+    condition     = var.virtual_network_type == "Internal"
+    error_message = "The gateway must stay private: internal virtual network mode in every environment."
+  }
+
+  assert {
+    condition     = alltrue([for b in concat([var.function_apis["document-index"].backend], values(var.function_apis["document-index"].regional_backends)) : b.function_app_id != null])
+    error_message = "Each backend needs its Function App ID, so it can be matched to the private endpoint in the API spoke."
+  }
+
+  assert {
     condition     = length(var.function_apis["document-index"].regional_backends) == length(var.additional_regions)
     error_message = "Each additional gateway region needs its own Function App backend."
   }

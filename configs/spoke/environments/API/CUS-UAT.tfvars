@@ -1,0 +1,86 @@
+subscription_id     = "00000000-0000-0000-0000-000000000203"
+hub_subscription_id = "00000000-0000-0000-0000-000000000003"
+tenant_id           = "00000000-0000-0000-0000-000000000000"
+
+org_code      = "org"
+env           = "UAT"
+tla           = "API"
+business_unit = "API"
+cost_center   = "0000"
+location      = "centralus"
+
+alert_email_group = "azure-alerts@example.com"
+
+# Central private DNS zones are hosted by the production hub.
+private_dns_subscription_id     = "00000000-0000-0000-0000-000000000001"
+private_dns_resource_group_name = "CUS-HUB-P-PRIVATEDNS-RG"
+
+vnet_cidr = ["10.102.96.0/22"]
+
+subnets = {
+  Management   = { address_prefixes = ["10.102.96.0/27"] }
+  DevOpsAgents = { address_prefixes = ["10.102.96.32/27"] }
+  Database     = { address_prefixes = ["10.102.96.128/28"] }
+  Tools        = { address_prefixes = ["10.102.96.160/27"] }
+
+  # App Service VNet integration subnets.
+  Application = {
+    address_prefixes  = ["10.102.96.64/26"]
+    delegation        = "Microsoft.Web/serverFarms"
+    service_endpoints = ["Microsoft.ServiceBus", "Microsoft.Storage", "Microsoft.Web"]
+  }
+  Web = {
+    address_prefixes  = ["10.102.96.144/28"]
+    delegation        = "Microsoft.Web/serverFarms"
+    service_endpoints = ["Microsoft.Storage", "Microsoft.Web"]
+  }
+
+  # Dedicated API Management subnet: no delegation, /27 so zone-redundant units can scale and upgrade.
+  APIManagement = {
+    address_prefixes  = ["10.102.96.192/27"]
+    service_endpoints = ["Microsoft.EventHub", "Microsoft.KeyVault", "Microsoft.ServiceBus", "Microsoft.Sql", "Microsoft.Storage"]
+  }
+
+  CacheForRedis = { address_prefixes = ["10.102.97.0/24"] }
+  AppGateway    = { address_prefixes = ["10.102.98.0/24"] }
+  PrivateLink   = { address_prefixes = ["10.102.99.0/24"] }
+}
+
+subnets_with_default_udr = ["Management", "Application", "Database", "Tools", "PrivateLink"]
+
+# These services need a default route of Internet to reach their Azure control planes.
+additional_route_tables = {
+  APIMANAGEMENT = { subnets = ["APIManagement"] }
+  CACHEFORREDIS = { subnets = ["CacheForRedis"] }
+  DEVOPS = {
+    subnets = ["DevOpsAgents", "AppGateway"]
+    internet_route_cidrs = [
+      "13.107.6.0/24",  # Azure DevOps
+      "13.107.9.0/24",  # Azure DevOps
+      "13.107.42.0/24", # Azure DevOps
+      "13.107.43.0/24", # Azure DevOps
+    ]
+  }
+}
+
+redis_subnet_name = "CacheForRedis"
+
+# The hub DNS appliances.
+dns_servers = ["10.102.64.36", "10.102.64.37"]
+
+black_hole_route_cidrs = [
+  "10.102.0.0/18",   # DEV
+  "10.102.128.0/18", # LAB
+  "10.100.0.0/16",   # PROD
+  "10.101.0.0/16",   # PRODDR
+]
+
+# Private endpoints for workload resources. The Document Index Function App is called only by
+# API Management (configs/apim); its public network access is off.
+private_endpoints = {
+  docindex-func = {
+    resource_id      = "/subscriptions/00000000-0000-0000-0000-000000000203/resourceGroups/CUS-API-U-DOCINDEX-RG/providers/Microsoft.Web/sites/org-cus-api-u-docindex-func"
+    subresource      = "sites"
+    private_dns_zone = "privatelink.azurewebsites.net"
+  }
+}

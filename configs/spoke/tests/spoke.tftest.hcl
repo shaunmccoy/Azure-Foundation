@@ -29,6 +29,41 @@ run "plans_with_environment_file" {
   }
 }
 
+run "workload_private_endpoints" {
+  command = plan
+
+  assert {
+    condition     = length(module.private_endpoint) == length(var.private_endpoints)
+    error_message = "One private endpoint per entry."
+  }
+
+  assert {
+    condition     = upper(var.business_unit) != "API" || try(var.private_endpoints["docindex-func"].subresource == "sites" && var.private_endpoints["docindex-func"].private_dns_zone == "privatelink.azurewebsites.net", false)
+    error_message = "The API spoke must give the Document Index Function App a private endpoint registered in privatelink.azurewebsites.net."
+  }
+
+  assert {
+    condition     = upper(var.business_unit) != "API" || (contains(keys(var.subnets), "APIManagement") && contains(keys(var.subnets), "PrivateLink"))
+    error_message = "The API spoke needs both the APIManagement and PrivateLink subnets."
+  }
+}
+
+run "rejects_private_endpoint_in_non_privatelink_zone" {
+  command = plan
+
+  variables {
+    private_endpoints = {
+      bad = {
+        resource_id      = "/subscriptions/00000000-0000-0000-0000-000000000204/resourceGroups/rg/providers/Microsoft.Web/sites/example-func"
+        subresource      = "sites"
+        private_dns_zone = "azurewebsites.net"
+      }
+    }
+  }
+
+  expect_failures = [var.private_endpoints]
+}
+
 run "plans_with_scale_set_agents" {
   command = plan
 
