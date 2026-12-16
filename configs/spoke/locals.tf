@@ -12,7 +12,10 @@ locals {
 
   # Central private DNS zones, hosted by one hub for the whole estate.
   central_dns_zone_ids = {
-    for zone in ["privatelink.vaultcore.azure.net", "privatelink.blob.core.windows.net"] :
+    for zone in setunion(
+      ["privatelink.vaultcore.azure.net", "privatelink.blob.core.windows.net"],
+      [for pe in values(var.private_endpoints) : pe.private_dns_zone if pe.private_dns_zone != null],
+    ) :
     zone => provider::azurerm::normalise_resource_id(
       "/subscriptions/${var.private_dns_subscription_id}/resourceGroups/${var.private_dns_resource_group_name}/providers/Microsoft.Network/privateDnsZones/${zone}"
     )

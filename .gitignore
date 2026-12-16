@@ -7,6 +7,9 @@ crash.*.log
 *.tfvars
 *.tfvars.json
 !*.tfvars.example
+# Environment files are part of the repo: they hold names, sizes and address ranges only.
+# Secrets never go in them; they arrive as TF_VAR_* from the pipeline.
+!**/environments/**/*.tfvars
 override.tf
 override.tf.json
 *_override.tf

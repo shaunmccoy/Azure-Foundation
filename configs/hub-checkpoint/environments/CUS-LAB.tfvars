@@ -1,0 +1,8 @@
+hub_subscription_id = "00000000-0000-0000-0000-000000000005"
+subscription_id     = "00000000-0000-0000-0000-000000000005"
+tenant_id           = "00000000-0000-0000-0000-000000000000"
+env                 = "LAB"
+tla                 = "HUB"
+business_unit       = "INFR"
+cost_center         = "0000"
+location            = "centralus"

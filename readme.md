@@ -29,15 +29,15 @@ Targets Terraform 1.14+ (tested with 1.17.2) and the AzureRM provider 5.x (teste
 | --- | --- |
 | `configs/hub-base` | Per-region hub: virtual network, ExpressRoute gateway (optional VPN), route tables, Log Analytics and Sentinel, Key Vaults, storage, Recovery Services vault, container registry, image gallery, central private DNS, CIS alerts, Defender plans, flow logs |
 | `configs/hub-appgateway` | Per-region Application Gateway: WAF v2, zone-redundant, autoscaling, TLS from Key Vault |
-| `configs/apim` | API Management: zone-redundant, multi-region, internal VNet mode, Key Vault certificates, Application Insights, alerts |
+| `configs/apim` | API Management: zone-redundant, multi-region, internal VNet mode, Key Vault certificates, Application Insights, alerts; plus the APIs it publishes from Function Apps and the consumers allowed to call them |
 | `configs/global-ingress` | Traffic Manager across the regional Application Gateways |
 | `configs/spoke` | Business-unit spoke: virtual network peered to the hub, route tables, Key Vaults, storage, optional Redis NSG and scale-set build agents |
 | `configs/hub-adds`, `hub-infoblox`, `hub-checkpoint`, `hub-devopsagent`, `test-vm` | Domain controllers, DNS appliances, firewall resource group, build agents, connectivity test VMs |
-| `modules/` | 45 reusable modules: the ones the configs use, plus a library of application building blocks (web apps, functions, AKS, SQL, Cosmos DB, Synapse, Databricks, virtual machines, build agents and more). Each has a README and offline tests |
+| `modules/` | 47 reusable modules: the ones the configs use, plus a library of application building blocks (web apps, functions, AKS, SQL, Cosmos DB, Synapse, Databricks, virtual machines, build agents and more). Each has a README and offline tests |
 | `examples/` | Small self-contained deployments, one per library module family, to copy from or to try a module in a lab |
-| `pipelines/` | Azure DevOps plan / approve / apply pipelines |
-| `scripts/validate.sh` | Format check, `terraform validate` and offline tests for everything |
-| `docs/` | [Assessment and changes](docs/ASSESSMENT.md), [module map](docs/MODULE-MAP.md), [scrub report](docs/SCRUB-REPORT.md) |
+| `pipelines/` | Azure DevOps pipelines: plan / approve / apply for any config, and a multi-environment API release with route validation |
+| `scripts/` | `validate.sh`: format check, `terraform validate` and offline tests for everything. Also the API checks: private endpoints per backend, undecided (TBD) settings, and post-deploy route validation |
+| `docs/` | [Assessment and changes](docs/ASSESSMENT.md), [API integration](docs/API-INTEGRATION.md), [module map](docs/MODULE-MAP.md), [scrub report](docs/SCRUB-REPORT.md) |
 
 Each config has `environments/*.tfvars`, one file per region and environment (`CUS-PROD`,
 `EU2-PROD`, `CUS-UAT`, ...). All IDs, addresses and names in them are placeholders.

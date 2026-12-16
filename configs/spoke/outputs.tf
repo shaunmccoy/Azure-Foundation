@@ -31,3 +31,8 @@ output "terraform_state_storage_account" {
   description = "Storage account for this spoke's application Terraform state."
   value       = module.storage["tfstate"].name
 }
+
+output "private_endpoint_ip_addresses" {
+  description = "Private IP of each workload private endpoint, by name."
+  value       = { for name, endpoint in module.private_endpoint : name => endpoint.private_ip_address }
+}

@@ -12,6 +12,18 @@ parameters:
     type: string
   - name: tf_sha256
     type: string
+  # Name of the plan artifact. Give each environment its own when one run deploys several.
+  - name: artifact_name
+    type: string
+    default: tfplan
+  # After apply, publish these Terraform outputs (space-separated names) as a JSON artifact
+  # for later jobs, e.g. deployment checks. Empty publishes nothing.
+  - name: export_outputs
+    type: string
+    default: ''
+  - name: outputs_artifact_name
+    type: string
+    default: terraform-outputs
 
 steps:
   - checkout: self
@@ -54,6 +66,11 @@ steps:
   - ${{ if ne(parameters.command, 'apply') }}:
       - bash: |
           set -euo pipefail
+          # Azure DevOps passes an undefined variable through as the literal text $(name).
+          # Drop those so Terraform sees the variable as unset, not as that text.
+          for name in $(compgen -e | grep '^TF_VAR_' || true); do
+            case "${!name}" in '$('*')') unset "$name" ;; esac
+          done
           terraform plan -input=false -lock-timeout=10m ${DESTROY_FLAG} \
             -var-file="environments/${VAR_FILE}" -out="$(Build.ArtifactStagingDirectory)/terraform.tfplan"
         displayName: Terraform plan
@@ -68,7 +85,7 @@ steps:
           ARM_TENANT_ID: $(tenant_id)
           ARM_SUBSCRIPTION_ID: $(tf_state_subscription_id)
           TF_IN_AUTOMATION: true
-          # Secrets come from the variable group (ideally Key Vault-linked); unset ones are ignored.
+          # Secrets come from the variable group; ones it does not define are dropped by the script.
           TF_VAR_express_route_authorization_key: $(express_route_authorization_key)
           TF_VAR_express_route_secondary_authorization_key: $(express_route_secondary_authorization_key)
           TF_VAR_vpn_shared_key: $(vpn_shared_key)
@@ -77,18 +94,18 @@ steps:
 
       # The plan file can contain secrets: keep the artifact's retention short and the project private.
       - publish: $(Build.ArtifactStagingDirectory)/terraform.tfplan
-        artifact: tfplan
+        artifact: ${{ parameters.artifact_name }}
         displayName: Publish plan
 
   - ${{ if eq(parameters.command, 'apply') }}:
       - download: current
-        artifact: tfplan
+        artifact: ${{ parameters.artifact_name }}
         displayName: Download plan
 
       # Applies exactly the plan that was reviewed; fails if the state moved since.
       - bash: |
           set -euo pipefail
-          terraform apply -input=false -lock-timeout=10m "$(Pipeline.Workspace)/tfplan/terraform.tfplan"
+          terraform apply -input=false -lock-timeout=10m "$(Pipeline.Workspace)/${{ parameters.artifact_name }}/terraform.tfplan"
         displayName: Terraform apply
         workingDirectory: configs/${{ parameters.config }}
         env:
@@ -96,3 +113,21 @@ steps:
           ARM_TENANT_ID: $(tenant_id)
           ARM_SUBSCRIPTION_ID: $(tf_state_subscription_id)
           TF_IN_AUTOMATION: true
+
+      - ${{ if ne(parameters.export_outputs, '') }}:
+          # Only the named outputs are exported, so nothing sensitive leaves the state by accident.
+          - bash: |
+              set -euo pipefail
+              terraform output -json | python3 -c 'import json, sys; names = sys.argv[1].split(); out = json.load(sys.stdin); json.dump({n: {"value": out[n]["value"]} for n in names}, sys.stdout)' "${EXPORT_OUTPUTS}" > "$(Build.ArtifactStagingDirectory)/outputs.json"
+            displayName: Export Terraform outputs
+            workingDirectory: configs/${{ parameters.config }}
+            env:
+              EXPORT_OUTPUTS: ${{ parameters.export_outputs }}
+              ARM_USE_MSI: true
+              ARM_TENANT_ID: $(tenant_id)
+              ARM_SUBSCRIPTION_ID: $(tf_state_subscription_id)
+              TF_IN_AUTOMATION: true
+
+          - publish: $(Build.ArtifactStagingDirectory)/outputs.json
+            artifact: ${{ parameters.outputs_artifact_name }}
+            displayName: Publish Terraform outputs

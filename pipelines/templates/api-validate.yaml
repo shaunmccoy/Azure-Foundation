@@ -1,0 +1,25 @@
+# Deployment checks for the APIs on the gateway: status endpoint, key enforcement per route,
+# private name resolution of each Function App and, when a validation key is supplied, a call
+# through each GET route. Runs scripts/validate-api-routes.sh on an agent inside the network.
+#
+# The reusable unit here plays the part a task group plays in a classic release pipeline.
+parameters:
+  - name: outputs_artifact_name
+    type: string
+
+steps:
+  - checkout: self
+    persistCredentials: false
+
+  - download: current
+    artifact: ${{ parameters.outputs_artifact_name }}
+    displayName: Download Terraform outputs
+
+  - bash: |
+      set -euo pipefail
+      # An undefined pipeline variable arrives as the literal text $(name): treat it as not set.
+      case "${APIM_VALIDATION_SUBSCRIPTION_KEY:-}" in '$('*')') unset APIM_VALIDATION_SUBSCRIPTION_KEY ;; esac
+      scripts/validate-api-routes.sh "$(Pipeline.Workspace)/${{ parameters.outputs_artifact_name }}/outputs.json"
+    displayName: Validate API routes
+    env:
+      APIM_VALIDATION_SUBSCRIPTION_KEY: $(apim_validation_subscription_key)

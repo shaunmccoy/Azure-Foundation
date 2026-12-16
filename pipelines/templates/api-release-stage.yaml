@@ -1,0 +1,89 @@
+# One environment of the API release: pre-flight checks, plan, approved apply, route validation.
+parameters:
+  - name: environment
+    type: string
+  - name: var_file
+    type: string
+  # Environment files that must be free of TBD markers before this environment is deployed.
+  - name: tbd_files
+    type: string
+  # false lists TBD items without stopping (development); true stops the release.
+  - name: tbd_gate
+    type: boolean
+  - name: depends_on
+    type: object
+    default: []
+  - name: tf_version
+    type: string
+  - name: tf_sha256
+    type: string
+
+stages:
+  - stage: ${{ parameters.environment }}
+    displayName: ${{ parameters.environment }}
+    dependsOn: ${{ parameters.depends_on }}
+    variables:
+      - group: terraform-${{ parameters.environment }}
+    jobs:
+      - job: preflight
+        displayName: Pre-flight checks
+        pool:
+          name: $(agent_pool)
+        steps:
+          - checkout: self
+            persistCredentials: false
+          - bash: scripts/check-private-backends.sh
+            displayName: Every API backend has a private endpoint
+          - ${{ if eq(parameters.tbd_gate, true) }}:
+              - bash: scripts/check-tbd.sh --fail ${{ parameters.tbd_files }}
+                displayName: No undecided (TBD) settings
+          - ${{ else }}:
+              - bash: scripts/check-tbd.sh ${{ parameters.tbd_files }}
+                displayName: List undecided (TBD) settings
+
+      - job: plan
+        displayName: Terraform plan
+        dependsOn: preflight
+        pool:
+          name: $(agent_pool)
+        steps:
+          - template: terraform.yaml
+            parameters:
+              config: apim
+              var_file: ${{ parameters.var_file }}
+              command: plan
+              tf_version: ${{ parameters.tf_version }}
+              tf_sha256: ${{ parameters.tf_sha256 }}
+              artifact_name: tfplan-${{ parameters.environment }}
+
+      - deployment: apply
+        displayName: Terraform apply
+        dependsOn: plan
+        timeoutInMinutes: 300
+        pool:
+          name: $(agent_pool)
+        environment: foundation-${{ parameters.environment }}
+        strategy:
+          runOnce:
+            deploy:
+              steps:
+                - template: terraform.yaml
+                  parameters:
+                    config: apim
+                    var_file: ${{ parameters.var_file }}
+                    command: apply
+                    tf_version: ${{ parameters.tf_version }}
+                    tf_sha256: ${{ parameters.tf_sha256 }}
+                    artifact_name: tfplan-${{ parameters.environment }}
+                    export_outputs: gateway_base_url api_routes
+                    outputs_artifact_name: api-outputs-${{ parameters.environment }}
+
+      - job: validate
+        displayName: Validate API routes
+        dependsOn: apply
+        pool:
+          name: $(agent_pool)
+        steps:
+          - template: api-validate.yaml
+            parameters:
+              outputs_artifact_name: api-outputs-${{ parameters.environment }}

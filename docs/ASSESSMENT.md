@@ -36,7 +36,7 @@ Things to know:
 * A /28 API Management subnet tops out at 5 units and a /27 at 13, which is why the example spokes use /27.
 * The module no longer attaches its own public IP by default: Azure stopped requiring one for internal mode in May 2024. Set `public_ip_enabled` to own the address.
 * Creating or adding a region to a VNet-injected service often takes more than an hour.
-* APIs, products and policies are not defined here.
+* APIs backed by Function Apps, their products and consumer subscriptions are defined in `configs/apim`; see [API-INTEGRATION.md](API-INTEGRATION.md). The Function Apps themselves belong to the application teams.
 
 ## Other changes
 

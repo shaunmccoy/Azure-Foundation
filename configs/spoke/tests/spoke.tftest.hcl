@@ -29,6 +29,74 @@ run "plans_with_environment_file" {
   }
 }
 
+run "workload_private_endpoints" {
+  command = plan
+
+  assert {
+    condition     = length(module.private_endpoint) == length(var.private_endpoints)
+    error_message = "One private endpoint per entry."
+  }
+
+  assert {
+    condition     = upper(var.business_unit) != "API" || try(var.private_endpoints["docindex-func"].subresource == "sites" && var.private_endpoints["docindex-func"].private_dns_zone == "privatelink.azurewebsites.net", false)
+    error_message = "The API spoke must give the Document Index Function App a private endpoint registered in privatelink.azurewebsites.net."
+  }
+
+  assert {
+    condition     = upper(var.business_unit) != "API" || (contains(keys(var.subnets), "APIManagement") && contains(keys(var.subnets), "PrivateLink"))
+    error_message = "The API spoke needs both the APIManagement and PrivateLink subnets."
+  }
+}
+
+run "api_spoke_network_rules" {
+  command = plan
+
+  assert {
+    condition     = length(module.subnet_nsg) == length(var.subnet_nsg_rules) && length(azurerm_subnet_network_security_group_association.subnet_nsg) == length(var.subnet_nsg_rules)
+    error_message = "One network security group, attached, per subnet with rules."
+  }
+
+  assert {
+    condition = upper(var.business_unit) != "API" || try(
+      var.subnet_nsg_rules["PrivateLink"]["Allow-ApiManagement-To-PrivateEndpoints"].source_address_prefixes == var.subnets["APIManagement"].address_prefixes &&
+      var.subnet_nsg_rules["PrivateLink"]["Allow-ApiManagement-To-PrivateEndpoints"].destination_address_prefixes == var.subnets["PrivateLink"].address_prefixes &&
+      var.subnet_nsg_rules["PrivateLink"]["Allow-ApiManagement-To-PrivateEndpoints"].destination_port_ranges == tolist(["443"]),
+      false
+    )
+    error_message = "The API spoke must state the API Management to private endpoint flow, using this file's own subnet ranges."
+  }
+}
+
+run "rejects_rules_for_unknown_subnet" {
+  command = plan
+
+  variables {
+    subnet_nsg_rules = {
+      NotASubnet = {
+        Allow-Something = { priority = 200, direction = "Inbound", access = "Allow" }
+      }
+    }
+  }
+
+  expect_failures = [var.subnet_nsg_rules]
+}
+
+run "rejects_private_endpoint_in_non_privatelink_zone" {
+  command = plan
+
+  variables {
+    private_endpoints = {
+      bad = {
+        resource_id      = "/subscriptions/00000000-0000-0000-0000-000000000204/resourceGroups/rg/providers/Microsoft.Web/sites/example-func"
+        subresource      = "sites"
+        private_dns_zone = "azurewebsites.net"
+      }
+    }
+  }
+
+  expect_failures = [var.private_endpoints]
+}
+
 run "plans_with_scale_set_agents" {
   command = plan
 

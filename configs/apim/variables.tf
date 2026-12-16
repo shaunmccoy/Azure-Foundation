@@ -156,3 +156,53 @@ variable "private_dns_records" {
   })
   default = null
 }
+
+variable "function_apis" {
+  description = <<-EOT
+    APIs served by Azure Function Apps, keyed by API identifier. Each operation is one gateway
+    route to one HTTP-triggered function. See modules/api_management_function_api.
+  EOT
+  type = map(object({
+    path         = string
+    display_name = optional(string)
+    description  = optional(string)
+    operations = map(object({
+      method       = string
+      url_template = optional(string)
+      display_name = optional(string)
+      description  = optional(string)
+    }))
+    backend = object({
+      url             = string
+      function_app_id = optional(string)
+    })
+    regional_backends = optional(map(object({
+      url             = string
+      function_app_id = optional(string)
+    })), {})
+    backend_auth = object({
+      type        = string
+      resource    = optional(string)
+      client_id   = optional(string)
+      named_value = optional(string)
+    })
+  }))
+  default = {}
+}
+
+variable "api_products" {
+  description = "Consumer access, keyed by product identifier: which APIs the product covers and one subscription per consuming system."
+  type = map(object({
+    display_name  = optional(string)
+    description   = optional(string)
+    apis          = set(string)
+    subscriptions = optional(map(string), {})
+    key_vault_id  = optional(string)
+  }))
+  default = {}
+
+  validation {
+    condition     = alltrue(flatten([for p in values(var.api_products) : [for api in p.apis : contains(keys(var.function_apis), api)]]))
+    error_message = "Every API named in api_products must be a key of function_apis."
+  }
+}
