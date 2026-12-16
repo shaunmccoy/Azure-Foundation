@@ -35,8 +35,8 @@ Targets Terraform 1.14+ (tested with 1.17.2) and the AzureRM provider 5.x (teste
 | `configs/hub-adds`, `hub-infoblox`, `hub-checkpoint`, `hub-devopsagent`, `test-vm` | Domain controllers, DNS appliances, firewall resource group, build agents, connectivity test VMs |
 | `modules/` | 47 reusable modules: the ones the configs use, plus a library of application building blocks (web apps, functions, AKS, SQL, Cosmos DB, Synapse, Databricks, virtual machines, build agents and more). Each has a README and offline tests |
 | `examples/` | Small self-contained deployments, one per library module family, to copy from or to try a module in a lab |
-| `pipelines/` | Azure DevOps plan / approve / apply pipelines |
-| `scripts/validate.sh` | Format check, `terraform validate` and offline tests for everything |
+| `pipelines/` | Azure DevOps pipelines: plan / approve / apply for any config, and a multi-environment API release with route validation |
+| `scripts/` | `validate.sh`: format check, `terraform validate` and offline tests for everything. Also the API checks: private endpoints per backend, undecided (TBD) settings, and post-deploy route validation |
 | `docs/` | [Assessment and changes](docs/ASSESSMENT.md), [API integration](docs/API-INTEGRATION.md), [module map](docs/MODULE-MAP.md), [scrub report](docs/SCRUB-REPORT.md) |
 
 Each config has `environments/*.tfvars`, one file per region and environment (`CUS-PROD`,

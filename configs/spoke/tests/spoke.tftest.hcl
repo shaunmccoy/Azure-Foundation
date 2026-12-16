@@ -48,6 +48,39 @@ run "workload_private_endpoints" {
   }
 }
 
+run "api_spoke_network_rules" {
+  command = plan
+
+  assert {
+    condition     = length(module.subnet_nsg) == length(var.subnet_nsg_rules) && length(azurerm_subnet_network_security_group_association.subnet_nsg) == length(var.subnet_nsg_rules)
+    error_message = "One network security group, attached, per subnet with rules."
+  }
+
+  assert {
+    condition = upper(var.business_unit) != "API" || try(
+      var.subnet_nsg_rules["PrivateLink"]["Allow-ApiManagement-To-PrivateEndpoints"].source_address_prefixes == var.subnets["APIManagement"].address_prefixes &&
+      var.subnet_nsg_rules["PrivateLink"]["Allow-ApiManagement-To-PrivateEndpoints"].destination_address_prefixes == var.subnets["PrivateLink"].address_prefixes &&
+      var.subnet_nsg_rules["PrivateLink"]["Allow-ApiManagement-To-PrivateEndpoints"].destination_port_ranges == tolist(["443"]),
+      false
+    )
+    error_message = "The API spoke must state the API Management to private endpoint flow, using this file's own subnet ranges."
+  }
+}
+
+run "rejects_rules_for_unknown_subnet" {
+  command = plan
+
+  variables {
+    subnet_nsg_rules = {
+      NotASubnet = {
+        Allow-Something = { priority = 200, direction = "Inbound", access = "Allow" }
+      }
+    }
+  }
+
+  expect_failures = [var.subnet_nsg_rules]
+}
+
 run "rejects_private_endpoint_in_non_privatelink_zone" {
   command = plan
 

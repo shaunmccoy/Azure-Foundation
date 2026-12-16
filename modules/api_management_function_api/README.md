@@ -20,7 +20,10 @@ module "document_index" {
 
   backend           = { url = "https://org-cus-api-p-docindex-func.azurewebsites.net/api" }
   regional_backends = { "East US 2" = { url = "https://org-eu2-api-r-docindex-func.azurewebsites.net/api" } }
-  backend_auth      = { type = "managed_identity", resource = "api://document-index-functions" }
+  backend_auth      = { type = "none" }
+
+  diagnostics_enabled  = true
+  diagnostic_logger_id = module.api_management.application_insights_logger_id
 }
 ```
 
@@ -29,9 +32,14 @@ subscription key, and the gateway forwards to `<backend url>/DocumentIndexScanSt
 
 Notes:
 
-- The Function App should accept calls only from the gateway: a private endpoint, plus Entra ID
-  authentication that admits the API Management identity.
-- With `function_key`, store the key in Key Vault and expose it through the service's named values.
+- `backend_auth` is a decision for each integration, and the module does not pick one: `none`
+  adds no credential, `managed_identity` gets a token for the Function App's application ID
+  URI, `function_key` sends the `x-functions-key` header from a named value.
+- The Function App should have public network access off and a private endpoint.
+- Failures are traced to Application Insights: gateway errors with their source, reason and
+  policy location, and backend 5xx answers with the start of the response. Credential-looking
+  values are replaced with `***` first; diagnostics mask credential headers and query
+  parameters and do not log bodies. Set `failure_logging = null` to turn the traces off.
 - The circuit breaker stops calls to a failing Function App for a minute after ten server errors
   within a minute; set `circuit_breaker = null` to turn it off.
 - Grant access to consumers with `modules/api_management_product`.

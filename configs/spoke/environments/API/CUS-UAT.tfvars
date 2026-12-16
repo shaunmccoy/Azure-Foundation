@@ -79,8 +79,28 @@ black_hole_route_cidrs = [
 # API Management (configs/apim); its public network access is off.
 private_endpoints = {
   docindex-func = {
-    resource_id      = "/subscriptions/00000000-0000-0000-0000-000000000203/resourceGroups/CUS-API-U-DOCINDEX-RG/providers/Microsoft.Web/sites/org-cus-api-u-docindex-func"
+    resource_id      = "/subscriptions/00000000-0000-0000-0000-000000000203/resourceGroups/CUS-API-U-DOCINDEX-RG/providers/Microsoft.Web/sites/org-cus-api-u-docindex-func" # TBD: real Function App resource ID
     subresource      = "sites"
     private_dns_zone = "privatelink.azurewebsites.net"
+  }
+}
+
+# Network rules. The one flow this integration needs is stated explicitly: API Management to
+# the private endpoints on 443.
+# TBD: the other systems that reach the private endpoints in this subnet (build agents, apps,
+# on-premises ranges) have not been listed, so no deny rule is added yet and traffic from
+# inside the virtual network is still allowed by Azure's default rules.
+subnet_nsg_rules = {
+  PrivateLink = {
+    Allow-ApiManagement-To-PrivateEndpoints = {
+      priority                     = 200
+      direction                    = "Inbound"
+      access                       = "Allow"
+      protocol                     = "Tcp"
+      source_address_prefixes      = ["10.102.96.192/27"]
+      destination_address_prefixes = ["10.102.99.0/24"]
+      destination_port_ranges      = ["443"]
+      description                  = "API Management gateway to Function App private endpoints"
+    }
   }
 }

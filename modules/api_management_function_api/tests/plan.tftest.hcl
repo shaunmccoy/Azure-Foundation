@@ -47,6 +47,56 @@ run "single_region_with_managed_identity" {
   }
 }
 
+run "failures_are_captured_without_credentials" {
+  command = plan
+
+  variables {
+    diagnostics_enabled  = true
+    diagnostic_logger_id = "/subscriptions/00000000-0000-0000-0000-000000000201/resourceGroups/rg/providers/Microsoft.ApiManagement/service/org-cus-api-p-apim/loggers/applicationinsights"
+  }
+
+  assert {
+    condition     = strcontains(azurerm_api_management_api_policy.this.xml_content, "failureKind\" value=\"backend\"") && strcontains(azurerm_api_management_api_policy.this.xml_content, "failureKind\" value=\"gateway\"")
+    error_message = "Backend and gateway failures should both be traced."
+  }
+
+  assert {
+    condition     = strcontains(azurerm_api_management_api_policy.this.xml_content, "context.LastError?.Reason") && strcontains(azurerm_api_management_api_policy.this.xml_content, "Regex.Replace")
+    error_message = "Traces should carry the error details and pass through redaction."
+  }
+
+  assert {
+    condition     = !strcontains(azurerm_api_management_api_policy.this.xml_content, "context.Request.Headers") && !strcontains(azurerm_api_management_api_policy.this.xml_content, "context.Subscription.Key")
+    error_message = "The failure policy must not read request headers or subscription keys."
+  }
+
+  assert {
+    condition = alltrue([
+      for header in ["Authorization", "Ocp-Apim-Subscription-Key", "x-functions-key"] :
+      contains([for h in azurerm_api_management_api_diagnostic.this[0].frontend_request[0].data_masking[0].headers : h.value], header)
+    ])
+    error_message = "Credential-bearing headers must be masked in diagnostics."
+  }
+
+  assert {
+    condition     = contains([for q in azurerm_api_management_api_diagnostic.this[0].frontend_request[0].data_masking[0].query_params : q.value], "code") && azurerm_api_management_api_diagnostic.this[0].frontend_request[0].body_bytes == 0
+    error_message = "The function key query parameter must be hidden and bodies must not be logged."
+  }
+}
+
+run "failure_logging_can_be_disabled" {
+  command = plan
+
+  variables {
+    failure_logging = null
+  }
+
+  assert {
+    condition     = !strcontains(azurerm_api_management_api_policy.this.xml_content, "failureKind") && length(azurerm_api_management_api_diagnostic.this) == 0
+    error_message = "No failure traces or API diagnostic when disabled and no logger is given."
+  }
+}
+
 run "regional_backends_route_by_gateway_region" {
   command = plan
 

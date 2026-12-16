@@ -1,6 +1,6 @@
 # APIs published on the gateway and who may call them.
 #
-#   consumer (e.g. MuleSoft) --subscription key--> APIM gateway --managed identity--> Function App
+#   consumer (e.g. MuleSoft) --> APIM gateway --> private endpoint --> Function App
 #
 # Routes differ per environment only in the Function App they point at, so the whole mapping
 # lives in environments/*.tfvars (function_apis and api_products).
@@ -18,6 +18,10 @@ module "function_api" {
   operations          = each.value.operations
   backend             = each.value.backend
   regional_backends   = each.value.regional_backends
+
+  # Failure traces and masked request diagnostics go to the service's Application Insights.
+  diagnostics_enabled  = true
+  diagnostic_logger_id = module.api_management.application_insights_logger_id
 
   # Managed identity calls use the service's user-assigned identity unless another is named.
   # Its principal ID (output "identity") is what each Function App must admit.

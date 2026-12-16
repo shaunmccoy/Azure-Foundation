@@ -47,3 +47,8 @@ output "subscription_key_secret_names" {
   description = "Key Vault secret holding each consumer's subscription key, per product."
   value       = { for name, product in module.api_product : name => product.subscription_key_secret_names }
 }
+
+output "gateway_base_url" {
+  description = "Base URL consumers and the deployment checks call: the custom gateway host name with the default TLS binding, or the service's own host name."
+  value       = try("https://${[for d in var.gateway_custom_domains : d.host_name if d.default_ssl_binding][0]}", module.api_management.gateway_url)
+}

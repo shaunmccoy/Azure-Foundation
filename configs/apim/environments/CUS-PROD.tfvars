@@ -22,7 +22,7 @@ key_vault_ids = {
 
 gateway_custom_domains = [
   {
-    host_name                = "api.example.com"
+    host_name                = "api.example.com" # TBD: real gateway host name
     key_vault_certificate_id = "https://cus-api-p-infra-kv.vault.azure.net/secrets/api-example-com"
     default_ssl_binding      = true
   },
@@ -57,39 +57,42 @@ global_policy_file = "policies/global.xml"
 # --- APIs on the gateway -------------------------------------------------------------------
 # Document Index: two HTTP-triggered functions in the application team's Function App.
 # Consumers call https://api.example.com/document-index/<operation>.
+# Lines marked TBD hold placeholders or undecided settings; see docs/API-INTEGRATION.md.
 function_apis = {
   document-index = {
     display_name = "Document Index"
     description  = "Status of document index scans and uploads."
-    path         = "document-index"
+    path         = "document-index" # TBD: confirm the API path with the application team
 
     operations = {
-      DocumentIndexScanStatus   = { method = "GET", description = "Status of a document index scan." }
-      DocumentIndexUploadStatus = { method = "GET", description = "Status of a document index upload." }
+      DocumentIndexScanStatus   = { method = "GET", description = "Status of a document index scan." }   # TBD: confirm HTTP method
+      DocumentIndexUploadStatus = { method = "GET", description = "Status of a document index upload." } # TBD: confirm HTTP method
     }
 
     backend = {
-      url             = "https://org-cus-api-p-docindex-func.azurewebsites.net/api"
-      function_app_id = "/subscriptions/00000000-0000-0000-0000-000000000201/resourceGroups/CUS-API-P-DOCINDEX-RG/providers/Microsoft.Web/sites/org-cus-api-p-docindex-func"
+      url             = "https://org-cus-api-p-docindex-func.azurewebsites.net/api"                                                                                          # TBD: real Function App host name
+      function_app_id = "/subscriptions/00000000-0000-0000-0000-000000000201/resourceGroups/CUS-API-P-DOCINDEX-RG/providers/Microsoft.Web/sites/org-cus-api-p-docindex-func" # TBD: real Function App resource ID
     }
 
     # The East US 2 gateway calls the Function App in its own region.
     regional_backends = {
       "East US 2" = {
-        url             = "https://org-eu2-api-r-docindex-func.azurewebsites.net/api"
-        function_app_id = "/subscriptions/00000000-0000-0000-0000-000000000201/resourceGroups/EU2-API-R-DOCINDEX-RG/providers/Microsoft.Web/sites/org-eu2-api-r-docindex-func"
+        url             = "https://org-eu2-api-r-docindex-func.azurewebsites.net/api"                                                                                          # TBD: real Function App host name
+        function_app_id = "/subscriptions/00000000-0000-0000-0000-000000000201/resourceGroups/EU2-API-R-DOCINDEX-RG/providers/Microsoft.Web/sites/org-eu2-api-r-docindex-func" # TBD: real Function App resource ID
       }
     }
 
-    # The gateway authenticates with its managed identity; the Function App admits only that identity.
-    backend_auth = {
-      type     = "managed_identity"
-      resource = "api://org-document-index-prod"
-    }
+    # TBD: gateway-to-Function-App authentication is a required integration decision that has
+    # not been made. "none" adds no credential. The options the module supports are
+    # managed_identity (needs the Function App's application ID URI) and function_key (needs a
+    # named value backed by an approved secret store).
+    backend_auth = { type = "none" }
   }
 }
 
-# One subscription key per consuming system.
+# Who may call the APIs. API Management issues one subscription key per consuming system.
+# TBD: whether consumers must also present a token (and from which issuer), and how subscription
+# keys are handed to each consumer, are integration decisions that have not been made.
 api_products = {
   document-index-consumers = {
     display_name = "Document Index consumers"
@@ -99,7 +102,5 @@ api_products = {
     subscriptions = {
       mulesoft = "MuleSoft integration platform"
     }
-
-    key_vault_id = "/subscriptions/00000000-0000-0000-0000-000000000201/resourceGroups/CUS-API-P-KEYVAULT-RG/providers/Microsoft.KeyVault/vaults/CUS-API-P-INFRA-KV"
   }
 }

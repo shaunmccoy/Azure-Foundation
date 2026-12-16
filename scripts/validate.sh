@@ -11,6 +11,8 @@ terraform fmt -check -recursive -diff
 # Cross-config check: every API backend has a private network path.
 if [ "$#" -eq 0 ]; then
   scripts/check-private-backends.sh
+  # Informational: settings still marked TBD. The release pipeline decides where they block.
+  scripts/check-tbd.sh | tail -n 1
 fi
 
 if [ "$#" -gt 0 ]; then

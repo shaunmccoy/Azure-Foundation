@@ -69,3 +69,8 @@ output "application_insights_id" {
   description = "Application Insights component ID, or null when disabled."
   value       = one(azurerm_application_insights.this[*].id)
 }
+
+output "application_insights_logger_id" {
+  description = "API Management logger for the Application Insights component, or null when disabled. APIs pass it to their own diagnostics."
+  value       = one(azurerm_api_management_logger.application_insights[*].id)
+}

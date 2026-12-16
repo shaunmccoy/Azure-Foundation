@@ -86,6 +86,21 @@ run "document_index_api_is_routed_to_the_function_app" {
   }
 
   assert {
+    condition     = alltrue([for api in values(var.function_apis) : contains(["none", "managed_identity", "function_key"], api.backend_auth.type)])
+    error_message = "backend_auth.type must be one of the supported options."
+  }
+
+  assert {
+    condition     = alltrue([for product in values(var.api_products) : product.key_vault_id == null])
+    error_message = "No credential store is configured for subscription keys until that decision is made."
+  }
+
+  assert {
+    condition     = startswith(output.gateway_base_url, "https://")
+    error_message = "The gateway base URL used by the deployment checks must be HTTPS."
+  }
+
+  assert {
     condition     = var.virtual_network_type == "Internal"
     error_message = "The gateway must stay private: internal virtual network mode in every environment."
   }

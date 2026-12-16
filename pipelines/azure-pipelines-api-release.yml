@@ -1,0 +1,58 @@
+# API release: deploy the API Management configuration (configs/apim) to development, UAT and
+# production in turn, validating the routes after each. Each apply waits for approval on the
+# Azure DevOps environment "foundation-<environment>".
+#
+# This is the YAML form of a classic release pipeline: one stage per environment, with the
+# templates under templates/ in the role of task groups.
+#
+# Prerequisite, deployed with azure-pipelines-plan-apply.yml: the API spoke for the
+# environment (configs/spoke, environments/API/...), which holds the Function App private
+# endpoints and network rules.
+#
+# Variable group "terraform-<environment>" must define: agent_pool, tenant_id,
+# tf_state_subscription_id, tf_state_resource_group, tf_state_storage_account.
+# Optional secret: apim_validation_subscription_key (a subscription key used only by the
+# route check; without it the authenticated call is skipped).
+# Environment-specific values (gateway host names, Function App names and URLs) are not
+# pipeline variables: they live in configs/apim/environments/*.tfvars.
+trigger: none
+
+parameters:
+  - name: tf_version
+    displayName: Terraform version
+    type: string
+    default: 1.17.2
+  - name: tf_sha256
+    displayName: SHA-256 of terraform_<version>_linux_amd64.zip
+    type: string
+    default: e6f16b2f0b137ee5729caa8c4e79a3bae4ee261acd198a1fcfa8584a6296605b
+
+stages:
+  - template: templates/api-release-stage.yaml
+    parameters:
+      environment: DEV
+      var_file: CUS-DEV.tfvars
+      tbd_files: configs/apim/environments/CUS-DEV.tfvars configs/spoke/environments/API/CUS-DEV.tfvars
+      tbd_gate: false
+      tf_version: ${{ parameters.tf_version }}
+      tf_sha256: ${{ parameters.tf_sha256 }}
+
+  - template: templates/api-release-stage.yaml
+    parameters:
+      environment: UAT
+      var_file: CUS-UAT.tfvars
+      tbd_files: configs/apim/environments/CUS-UAT.tfvars configs/spoke/environments/API/CUS-UAT.tfvars
+      tbd_gate: true
+      depends_on: [DEV]
+      tf_version: ${{ parameters.tf_version }}
+      tf_sha256: ${{ parameters.tf_sha256 }}
+
+  - template: templates/api-release-stage.yaml
+    parameters:
+      environment: PROD
+      var_file: CUS-PROD.tfvars
+      tbd_files: configs/apim/environments/CUS-PROD.tfvars configs/spoke/environments/API/CUS-PROD.tfvars configs/spoke/environments/API/EU2-PROD.tfvars
+      tbd_gate: true
+      depends_on: [UAT]
+      tf_version: ${{ parameters.tf_version }}
+      tf_sha256: ${{ parameters.tf_sha256 }}

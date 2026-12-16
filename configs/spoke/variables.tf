@@ -145,6 +145,38 @@ variable "private_endpoints" {
   }
 }
 
+variable "subnet_nsg_rules" {
+  description = <<-EOT
+    Network security group rules per subnet: subnet name => rules, in the format of
+    modules/network_security_group (lists for ports and addresses). A group named
+    <prefix>-<SUBNET>-NSG is created for each listed subnet and attached to it. Only the listed
+    rules are added; Azure's default rules (allow within the virtual network, deny other
+    inbound) still apply beneath them.
+  EOT
+  type = map(map(object({
+    priority                     = number
+    direction                    = string
+    access                       = string
+    protocol                     = optional(string, "*")
+    source_port_ranges           = optional(list(string), ["*"])
+    destination_port_ranges      = optional(list(string), ["*"])
+    source_address_prefixes      = optional(list(string), ["*"])
+    destination_address_prefixes = optional(list(string), ["*"])
+    description                  = optional(string)
+  })))
+  default = {}
+
+  validation {
+    condition     = alltrue([for subnet in keys(var.subnet_nsg_rules) : contains(keys(var.subnets), subnet)])
+    error_message = "Every key of subnet_nsg_rules must be a subnet in subnets."
+  }
+
+  validation {
+    condition     = var.redis_subnet_name == null || !contains(keys(var.subnet_nsg_rules), coalesce(var.redis_subnet_name, "-"))
+    error_message = "The Redis subnet already gets its own network security group."
+  }
+}
+
 # --- Build agents --------------------------------------------------------------------------
 
 variable "agent_scaleset" {

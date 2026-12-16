@@ -137,3 +137,46 @@ variable "circuit_breaker" {
   })
   default = {}
 }
+
+variable "failure_logging" {
+  description = <<-EOT
+    Record failures as traces in the service's Application Insights: a gateway error with its
+    source, reason, policy scope and section, and a backend 5xx with the first
+    response_characters of the Function App's response (where it reports exception details such
+    as a downstream queue error). Values that look like credentials are replaced with ***
+    before anything is written. Null disables it.
+  EOT
+  type = object({
+    response_characters = optional(number, 2048)
+  })
+  default = {}
+
+  validation {
+    condition     = var.failure_logging == null || try(var.failure_logging.response_characters >= 0 && var.failure_logging.response_characters <= 8192, false)
+    error_message = "failure_logging.response_characters must be between 0 and 8192."
+  }
+}
+
+variable "diagnostics_enabled" {
+  description = "Create request diagnostics for this API with credential masking. Needs diagnostic_logger_id. False inherits the service-wide diagnostic only."
+  type        = bool
+  default     = false
+}
+
+variable "diagnostic_logger_id" {
+  description = "API Management logger (Application Insights) that receives this API's request diagnostics."
+  type        = string
+  default     = null
+}
+
+variable "masked_headers" {
+  description = "Request and response headers whose values are masked in diagnostics."
+  type        = set(string)
+  default     = ["Authorization", "Ocp-Apim-Subscription-Key", "x-functions-key", "Cookie", "Set-Cookie"]
+}
+
+variable "masked_query_parameters" {
+  description = "Query parameters whose values are hidden in logged URLs."
+  type        = set(string)
+  default     = ["code", "subscription-key", "sig", "access_token"]
+}
