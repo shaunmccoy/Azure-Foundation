@@ -37,3 +37,13 @@ output "developer_portal_url" {
   description = "Developer portal URL."
   value       = module.api_management.developer_portal_url
 }
+
+output "api_routes" {
+  description = "Per API and operation: HTTP method, gateway path and the Function App URL it forwards to."
+  value       = { for name, api in module.function_api : name => api.routes }
+}
+
+output "subscription_key_secret_names" {
+  description = "Key Vault secret holding each consumer's subscription key, per product."
+  value       = { for name, product in module.api_product : name => product.subscription_key_secret_names }
+}

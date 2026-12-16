@@ -26,6 +26,12 @@ mock_provider "azurerm" {
     }
   }
 
+  mock_resource "azurerm_api_management_product" {
+    defaults = {
+      id = "/subscriptions/00000000-0000-0000-0000-000000000201/resourceGroups/CUS-API-P-APIM-RG/providers/Microsoft.ApiManagement/service/org-cus-api-p-apim/products/document-index-consumers"
+    }
+  }
+
   mock_resource "azurerm_public_ip" {
     defaults = {
       id = "/subscriptions/00000000-0000-0000-0000-000000000201/resourceGroups/CUS-API-P-APIM-RG/providers/Microsoft.Network/publicIPAddresses/apim-pip"
@@ -51,6 +57,50 @@ run "plans_with_environment_file" {
     condition     = var.env != "PROD" || (var.sku_tier == "Premium" && length(var.zones) == 3 && length(var.additional_regions) >= 1)
     error_message = "Production must be Premium, zone-redundant and multi-region."
   }
+}
+
+run "document_index_api_is_routed_to_the_function_app" {
+  command = plan
+
+  assert {
+    condition     = output.api_routes["document-index"]["DocumentIndexScanStatus"].gateway_path == "/document-index/DocumentIndexScanStatus" && output.api_routes["document-index"]["DocumentIndexUploadStatus"].gateway_path == "/document-index/DocumentIndexUploadStatus"
+    error_message = "Both Document Index operations should be published under /document-index."
+  }
+
+  assert {
+    condition = alltrue([
+      for route in values(output.api_routes["document-index"]) :
+      startswith(route.backend_url, "${var.function_apis["document-index"].backend.url}/DocumentIndex")
+    ])
+    error_message = "Each route must forward to this environment's Function App."
+  }
+
+  assert {
+    condition     = strcontains(var.function_apis["document-index"].backend.url, "-${lower(var.env_code[var.env])}-docindex-func")
+    error_message = "This environment file points at another environment's Function App."
+  }
+
+  assert {
+    condition     = length(module.function_api["document-index"].routes) == 2 && contains(keys(var.api_products["document-index-consumers"].subscriptions), "mulesoft")
+    error_message = "MuleSoft should have a subscription to the Document Index API."
+  }
+
+  assert {
+    condition     = length(var.function_apis["document-index"].regional_backends) == length(var.additional_regions)
+    error_message = "Each additional gateway region needs its own Function App backend."
+  }
+}
+
+run "rejects_product_for_unknown_api" {
+  command = plan
+
+  variables {
+    api_products = {
+      orphan = { apis = ["not-an-api"] }
+    }
+  }
+
+  expect_failures = [var.api_products]
 }
 
 run "rejects_multi_region_on_developer_tier" {
