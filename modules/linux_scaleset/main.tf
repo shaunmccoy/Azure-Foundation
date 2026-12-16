@@ -1,5 +1,12 @@
-# Scale set shaped for Azure DevOps "scale set agent" pools: manual upgrade mode,
-# no overprovisioning, single placement group off, capacity changes ignored.
+# Scale set shaped for Azure DevOps "scale set agent" pools: by default manual upgrade
+# mode and no overprovisioning; single placement group off, capacity changes ignored.
+locals {
+  identity_type = join(", ", compact([
+    var.system_assigned_identity_enabled ? "SystemAssigned" : "",
+    length(var.identity_ids) > 0 ? "UserAssigned" : "",
+  ]))
+}
+
 resource "azurerm_linux_virtual_machine_scale_set" "this" {
   name                = var.name
   resource_group_name = var.resource_group_name
@@ -7,15 +14,17 @@ resource "azurerm_linux_virtual_machine_scale_set" "this" {
   sku                 = var.sku
   instances           = var.instances
   zones               = var.zones
+  zone_balance        = var.zone_balance
   tags                = var.tags
 
   admin_username                  = var.admin_username
+  computer_name_prefix            = var.computer_name_prefix
   disable_password_authentication = true
   custom_data                     = var.custom_data
   source_image_id                 = var.source_image_id
 
-  upgrade_mode           = "Manual"
-  overprovision          = false
+  upgrade_mode           = var.upgrade_mode
+  overprovision          = var.overprovision
   single_placement_group = false
   secure_boot_enabled    = true
   vtpm_enabled           = true
@@ -26,8 +35,29 @@ resource "azurerm_linux_virtual_machine_scale_set" "this" {
   }
 
   os_disk {
-    caching              = "ReadOnly"
-    storage_account_type = "StandardSSD_LRS"
+    caching              = var.os_disk.caching
+    storage_account_type = var.os_disk.storage_account_type
+    disk_size_gb         = var.os_disk.disk_size_gb
+
+    dynamic "diff_disk_settings" {
+      for_each = var.os_disk.ephemeral ? [1] : []
+
+      content {
+        option    = "Local"
+        placement = var.os_disk.ephemeral_placement
+      }
+    }
+  }
+
+  dynamic "source_image_reference" {
+    for_each = var.source_image_reference == null ? [] : [var.source_image_reference]
+
+    content {
+      publisher = source_image_reference.value.publisher
+      offer     = source_image_reference.value.offer
+      sku       = source_image_reference.value.sku
+      version   = source_image_reference.value.version
+    }
   }
 
   network_interface {
@@ -38,6 +68,8 @@ resource "azurerm_linux_virtual_machine_scale_set" "this" {
       name      = "internal"
       primary   = true
       subnet_id = var.subnet_id
+
+      load_balancer_backend_address_pool_ids = var.load_balancer_backend_address_pool_ids
     }
   }
 
@@ -55,11 +87,11 @@ resource "azurerm_linux_virtual_machine_scale_set" "this" {
   }
 
   dynamic "identity" {
-    for_each = length(var.identity_ids) == 0 ? [] : [1]
+    for_each = local.identity_type == "" ? [] : [1]
 
     content {
-      type         = "UserAssigned"
-      identity_ids = var.identity_ids
+      type         = local.identity_type
+      identity_ids = length(var.identity_ids) > 0 ? var.identity_ids : null
     }
   }
 

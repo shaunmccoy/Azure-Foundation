@@ -50,6 +50,33 @@ Things to know:
 * **Pipelines:** five pipelines and twelve templates became two pipelines and one template. They no longer print the storage key or the full environment to the log, verify the Terraform download, use Entra ID for state, and apply the reviewed plan after an approval.
 * **Naming:** storage account names use the one-letter environment code so they fit in 24 characters for every environment. Routes and rules are keyed by name instead of list position.
 
+## Module library
+
+A second codebase, a library of about 60 standalone modules and 15 test deployments written for
+Terraform 0.12 and AzureRM 2.0, was folded in. [MODULE-MAP.md](MODULE-MAP.md) shows where each
+one went. What changed across the board:
+
+* **Current resources:** retired resource types were replaced (App Service, Function Apps, SQL, App Service Environment v1/v2, legacy scale sets, kubenet networking, ARM-template deployments).
+* **No keys or passwords:** Entra ID and managed identities are the default for SQL, Synapse, Cosmos DB, storage, Cognitive Services, the container registry, AKS and Function App storage. Where a password is unavoidable it is generated and stored in a Key Vault, never passed in or output. Several legacy modules output keys, passwords and kubeconfigs in plain text.
+* **Private by default:** public network access is off wherever the service supports private endpoints.
+* **No reaching into machines:** build agents and virtual machines configure themselves at first boot. Terraform no longer connects over SSH or WinRM, and no management ports are opened for it.
+* **Fewer, broader modules:** variants of one thing were merged (five storage modules into one, four Key Vault modules into one, three Cosmos DB modules into one, three SQL modules into one).
+* **Every module is tested offline:** each has tests that plan it against a mocked provider, including its validation rules.
+
+Decisions worth knowing before use:
+
+* Several secure defaults cost money or need supporting infrastructure: SQL Defender, AKS Standard tier with Defender, zone-redundant App Service plans with three workers, Premium container registry.
+* Private-by-default means a service is unreachable until its private endpoint and DNS exist. Databricks, Machine Learning and Bot Service are the ones most likely to surprise; their READMEs say what to add.
+* Function Apps use identity-based storage, which rules out the Consumption (Y1) plan.
+* Generated passwords and client secrets are kept out of outputs but are still in Terraform state. Protect the state storage accordingly; `modules/terraform_state` does.
+
+Known rough edges, found while writing the examples:
+
+* `synapse_workspace` creates its file system and role assignments through data-plane endpoints, so the machine running Terraform needs a network path to a private storage account and workspace.
+* `vnet` does not attach NSGs, route tables or NAT gateways to subnets; callers do that, and there is no NAT gateway module yet.
+* `machine_learning_workspace` expects the caller to build its storage account, Key Vault, DNS zones and endpoints first.
+* `load_balancer` leaves backend pool and NAT rule membership to the caller.
+
 ## Not verified
 
 * Nothing here has been planned or applied against a real subscription. Checks were `terraform validate` plus plans against a mocked provider for every variable file.
@@ -58,4 +85,6 @@ Things to know:
 * New virtual networks no longer get implicit outbound Internet access. Subnets that need it (build agents, appliances) need a NAT gateway or firewall route.
 * VNet-injected Azure Cache for Redis, which the Redis NSG supports, is a legacy model.
 * Not checked from here: the Infoblox marketplace image offer, the Azure DevOps agent download URL and version, and the Microsoft package repository key used by the agent install script.
+* Library modules were checked against the provider's schema and mocked plans only. Rules that only Azure enforces are untested, for example which log categories each service accepts, whether Synapse accepts Entra-only authentication at creation, and SKU and zone availability per region. Each module README lists its own open points.
+* The Windows build agent's PowerShell setup script has never been executed.
 * WAF starts in Prevention for production. New applications usually need a period in Detection to tune false positives.

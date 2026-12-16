@@ -38,6 +38,45 @@ run "zone_spread_and_naming" {
     condition     = !strcontains(base64decode(local.custom_data["01"]), "http_proxy")
     error_message = "No proxy settings may be written when no proxy is configured."
   }
+
+  assert {
+    condition     = strcontains(base64decode(local.custom_data["01"]), "    --auth pat --token 'not-a-real-token' \\\n    --pool 'example-pool' \\\n    --projectName 'example-project'\n")
+    error_message = "Build agents must register in the agent pool, exactly as before the deployment role was added."
+  }
+
+  assert {
+    condition     = azurerm_linux_virtual_machine.agents["01"].disable_password_authentication && length(azurerm_linux_virtual_machine.agents["01"].identity) == 0
+    error_message = "Login must be by SSH key only, and no identity is attached unless asked for."
+  }
+}
+
+run "deployment_group_with_system_identity" {
+  command = plan
+
+  variables {
+    num_agents                       = 1
+    agent_role                       = "deployment"
+    agent_pool_name                  = null
+    deployment_group_name            = "example-group"
+    deployment_group_tags            = ["web", "blue"]
+    system_assigned_identity_enabled = true
+    managed_identity_ids             = ["/subscriptions/00000000-0000-0000-0000-000000000001/resourceGroups/rg/providers/Microsoft.ManagedIdentity/userAssignedIdentities/example-identity"]
+  }
+
+  assert {
+    condition     = strcontains(base64decode(local.custom_data["01"]), "    --deploymentGroup --deploymentGroupName 'example-group' --addDeploymentGroupTags --deploymentGroupTags 'web,blue' \\\n    --projectName 'example-project'\n")
+    error_message = "Deployment agents must register in the deployment group with their tags."
+  }
+
+  assert {
+    condition     = !strcontains(base64decode(local.custom_data["01"]), "--pool")
+    error_message = "Deployment agents must not be given a pool."
+  }
+
+  assert {
+    condition     = azurerm_linux_virtual_machine.agents["01"].identity[0].type == "SystemAssigned, UserAssigned"
+    error_message = "Both identity kinds should be attached."
+  }
 }
 
 run "proxy_and_rhel" {
@@ -76,4 +115,24 @@ run "rejects_unknown_dialect" {
   }
 
   expect_failures = [var.linux_dialect]
+}
+
+run "rejects_build_role_without_pool" {
+  command = plan
+
+  variables {
+    agent_pool_name = null
+  }
+
+  expect_failures = [var.agent_pool_name]
+}
+
+run "rejects_deployment_role_without_group" {
+  command = plan
+
+  variables {
+    agent_role = "deployment"
+  }
+
+  expect_failures = [var.deployment_group_name]
 }

@@ -79,6 +79,19 @@ run "multi_region_internal" {
   }
 }
 
+run "global_policy" {
+  command = plan
+
+  variables {
+    global_policy_xml = "<policies><inbound /><backend /><outbound /><on-error /></policies>"
+  }
+
+  assert {
+    condition     = length(azurerm_api_management_policy.global) == 1
+    error_message = "A service-wide policy should be created when global_policy_xml is set."
+  }
+}
+
 run "external_mode_with_own_public_ips" {
   command = plan
 

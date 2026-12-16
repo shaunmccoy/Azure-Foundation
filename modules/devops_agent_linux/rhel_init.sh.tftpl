@@ -59,7 +59,7 @@ for i in $(seq 1 ${nbr_agents}); do
     --url "${devops_url}" \
     --work _work \
     --auth pat --token '${agent_pat}' \
-    --pool '${agent_pool_name}' \
+    ${registration_args} \
     --projectName '${devops_project_name}'
   set -x
 

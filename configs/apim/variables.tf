@@ -113,6 +113,12 @@ variable "management_custom_domain" {
   default = null
 }
 
+variable "global_policy_file" {
+  description = "Path, relative to this config, of the service-wide policy XML. Null leaves the default policy."
+  type        = string
+  default     = null
+}
+
 variable "named_values" {
   description = "Secret named values from Key Vault: name => versionless secret ID."
   type        = map(string)

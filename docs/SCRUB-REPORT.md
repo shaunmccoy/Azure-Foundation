@@ -15,6 +15,15 @@ They were committed in plain text, so treat them as exposed even though they are
 | Build agent token, VM admin password, SSH private key | Exposed as Terraform outputs in the build agent config |
 | Storage account access key | Printed to the pipeline log by an `echo` in the pipeline templates |
 
+The module library and its test deployments added these:
+
+| What | Where it was |
+| --- | --- |
+| Monitoring integration client secret | Written into a provider block in the monitoring integration module |
+| Synapse SQL administrator password | Written into the Synapse module |
+| Virtual machine administrator password | A load balancer test deployment |
+| Storage account keys and a SQL administrator password | A Terraform state backup file left in a test folder |
+
 ## Identifiers replaced
 
 | Kind | Replaced with |
@@ -33,10 +42,18 @@ They were committed in plain text, so treat them as exposed even though they are
 | A person's name in a code comment, placeholder web pages | Removed |
 | Consultancy name in paths, remotes and a lab variable file | Removed |
 
+The library also contained the internal team name as folder and project names, joke names in
+test data, and a remark that identified the client's industry. All are gone from the current files.
+
 ## Not carried over
 
 * The original Git history. It still contains every value above.
 * macOS metadata files.
+* Terraform state files and their backups.
+
+Earlier commits of this repository's own history still contain the imported legacy folders with
+a few identifiers in them (the client's name inside three image names, the internal team name,
+one tag prefix). Removing those needs a history rewrite of the default branch.
 
 ## How it was checked
 

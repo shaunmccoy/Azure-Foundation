@@ -18,6 +18,16 @@ output "primary_web_host" {
   value       = azurerm_storage_account.this.primary_web_host
 }
 
+output "primary_dfs_endpoint" {
+  description = "Primary Data Lake (dfs) endpoint URL."
+  value       = azurerm_storage_account.this.primary_dfs_endpoint
+}
+
+output "container_ids" {
+  description = "Map of container name to resource ID."
+  value       = { for name, container in azurerm_storage_container.this : name => container.id }
+}
+
 output "private_ip_addresses" {
   description = "Map of sub-resource to private endpoint IP."
   value       = { for k, pe in azurerm_private_endpoint.this : k => pe.private_service_connection[0].private_ip_address }
